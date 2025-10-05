@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Liga Total 90-Tridente Score Match</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;700&family=Roboto:wght@400;500;700&family=Teko:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+      body {
+        font-family: 'Roboto', sans-serif;
+        background-color: #0a1e3c;
+        color: #f0e1c0;
+        -webkit-tap-highlight-color: transparent; /* Disable tap highlight on mobile */
+      }
+      .font-oswald { font-family: 'Oswald', sans-serif; }
+      .font-teko { font-family: 'Teko', sans-serif; }
+
+      .bg-brand-blue { background-color: #0d2c54; }
+      .bg-brand-blue-light { background-color: #1a3e6b; }
+      .bg-brand-gold { background-color: #c5a560; }
+      .text-brand-gold { color: #c5a560; }
+      .text-brand-gold-light { color: #f0e1c0; }
+      .border-brand-gold { border-color: #c5a560; }
+      
+      .text-shadow-md {
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.6);
+      }
+      .text-shadow-lg {
+        text-shadow: 3px 3px 8px rgba(0, 0, 0, 0.8);
+      }
+      .card-header {
+        @apply font-oswald text-2xl sm:text-3xl text-center text-brand-gold p-4 bg-black/40 border-b-2 border-brand-gold/50;
+      }
+      .card-style {
+        background-color: rgba(13, 44, 84, 0.8);
+        border: 1px solid #1a3e6b;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        box-shadow: 0 10px 35px rgba(0, 0, 0, 0.5);
+        border-radius: 0.5rem;
+        overflow: hidden; /* Important for header styling */
+      }
+      .btn-primary {
+        @apply font-oswald px-8 py-3 sm:px-10 sm:py-4 bg-brand-gold text-brand-blue text-xl sm:text-2xl font-bold rounded-lg shadow-lg hover:bg-yellow-500 transition-all transform hover:scale-105 border-b-4 border-yellow-800/50;
+      }
+      .btn-secondary {
+        @apply font-oswald px-4 py-2 sm:px-6 text-base sm:text-lg rounded-md transition-all uppercase tracking-wider;
+      }
+      .btn-active {
+         @apply bg-brand-gold text-brand-blue shadow-lg scale-105;
+      }
+      .btn-inactive {
+        @apply bg-brand-blue-light text-brand-gold-light hover:bg-brand-gold/20;
+      }
+      .score-match-background {
+        background-color: #051937;
+        background-image: 
+          linear-gradient(to bottom, rgba(10, 30, 60, 0.9), rgba(5, 25, 55, 0.95)),
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 1200'%3E%3Cdefs%3E%3Cstyle%3E.field-line %7B stroke: rgba(197, 165, 96, 0.15); stroke-width: 8; fill: none; %7D%3C/style%3E%3C/defs%3E%3C!-- Field Outline --%3E%3Crect class='field-line' x='5' y='5' width='790' height='1190' /%3E%3C!-- Center Line --%3E%3Cline class='field-line' x1='5' y1='600' x2='795' y2='600' /%3E%3C!-- Center Circle --%3E%3Ccircle class='field-line' cx='400' cy='600' r='100' /%3E%3C!-- Penalty Arc Top --%3E%3Cpath class='field-line' d='M 280 180 A 100 100 0 0 1 520 180' /%3E%3C!-- Penalty Box Top --%3E%3Crect class='field-line' x='150' y='5' width='500' height='180' /%3E%3C!-- Goal Box Top --%3E%3Crect class='field-line' x='275' y='5' width='250' height='70' /%3E%3C!-- Penalty Arc Bottom --%3E%3Cpath class='field-line' d='M 280 1020 A 100 100 0 0 0 520 1020' /%3E%3C!-- Penalty Box Bottom --%3E%3Crect class='field-line' x='150' y='1015' width='500' height='180' /%3E%3C!-- Goal Box Bottom --%3E%3Crect class='field-line' x='275' y='1125' width='250' height='70' /%3E%3C/svg%3E");
+        
+        background-size: cover;
+        background-position: center top;
+        background-repeat: no-repeat;
+        background-attachment: fixed;
+      }
+      
+      /* Confetti Animation */
+      .confetti-container {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        overflow: hidden;
+        z-index: 100;
+      }
+      .confetti {
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        background-color: #f0e1c0;
+        opacity: 0.7;
+        animation: fall 5s linear infinite;
+      }
+      .confetti.gold { background-color: #c5a560; }
+      .confetti.blue { background-color: #1a3e6b; }
+
+      @keyframes fall {
+        to {
+          transform: translateY(100vh) rotate(360deg);
+          opacity: 0;
+        }
+      }
+      
+      /* New Bracket Styles */
+      .knockout-container-wrapper {
+        width: 100%;
+        overflow-x: auto;
+        padding: 1.5rem 1rem;
+        background: rgba(0,0,0,0.3);
+        border-radius: 0.5rem;
+        scrollbar-width: thin;
+        scrollbar-color: #c5a560 #0d2c54;
+      }
+      .knockout-container-wrapper::-webkit-scrollbar { height: 8px; }
+      .knockout-container-wrapper::-webkit-scrollbar-track { background: #0d2c54; border-radius: 4px; }
+      .knockout-container-wrapper::-webkit-scrollbar-thumb { background-color: #c5a560; border-radius: 4px; border: 2px solid #0d2c54; }
+
+      .bracket {
+        display: flex;
+        min-width: 1400px;
+        align-items: center; 
+      }
+      .bracket-round {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        flex-grow: 1;
+        min-width: 260px;
+        gap: 2.5rem; 
+      }
+      .bracket-round-title {
+        font-family: 'Oswald', sans-serif;
+        font-size: 1.4rem;
+        color: #c5a560;
+        text-align: center;
+        text-transform: uppercase;
+        margin-bottom: 1.5rem;
+        letter-spacing: 1px;
+      }
+      .match-wrapper {
+        position: relative;
+        padding-right: 40px; /* Space for connectors */
+      }
+      
+      /* Connector Lines */
+      .match-wrapper::after { /* Horizontal line from match */
+        content: '';
+        position: absolute;
+        top: 50%;
+        right: 0;
+        width: 20px;
+        height: 0;
+        border-top: 3px solid rgba(197, 165, 96, 0.5);
+      }
+      .match-wrapper:nth-child(2n-1)::before { /* Connector for the first match in a pair */
+        content: '';
+        position: absolute;
+        top: 50%;
+        right: 20px;
+        width: 20px;
+        height: calc(50% + 1.5px + 1.25rem); /* Adjusted for gap */
+        border-width: 0 3px 3px 0;
+        border-style: solid;
+        border-color: rgba(197, 165, 96, 0.5);
+        border-bottom-right-radius: 12px;
+      }
+      .match-wrapper:nth-child(2n)::before { /* Connector for the second match in a pair */
+        content: '';
+        position: absolute;
+        bottom: 50%;
+        right: 20px;
+        width: 20px;
+        height: calc(50% + 1.5px + 1.25rem); /* Adjusted for gap */
+        border-width: 3px 3px 0 0;
+        border-style: solid;
+        border-color: rgba(197, 165, 96, 0.5);
+        border-top-right-radius: 12px;
+      }
+      
+      /* Hide problematic vertical connectors on the first round to avoid visual clutter */
+      .bracket-round.round-of-16 .match-wrapper::before {
+        display: none;
+      }
+      
+      /* Hide all connectors for the final match */
+      .bracket-round.final .match-wrapper::after,
+      .bracket-round.final .match-wrapper::before {
+        display: none;
+      }
+      
+      .knockout-match {
+        background-color: #0d2c54;
+        border: 1px solid #1a3e6b;
+        border-radius: 0.25rem;
+        width: 100%;
+        min-height: 70px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-around;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+      }
+      .knockout-match.editable {
+        cursor: pointer;
+        transition: border-color 0.2s;
+      }
+      .knockout-match.editable:hover {
+        border-color: #c5a560;
+      }
+      .knockout-player {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 4px 8px;
+        color: #f0e1c0;
+      }
+      .knockout-player.winner {
+        font-weight: bold;
+        color: #c5a560;
+      }
+      .knockout-player-name {
+        flex-grow: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .knockout-player-score {
+        font-family: 'Teko', sans-serif;
+        font-size: 1.5rem;
+        min-width: 2rem;
+        text-align: center;
+      }
+      .knockout-player-separator {
+        border-top: 1px solid #1a3e6b;
+      }
+
+      .champion-trophy {
+        justify-content: center;
+        align-items: center;
+        padding: 1rem;
+        min-width: 300px !important;
+        background: radial-gradient(ellipse at center, rgba(197, 165, 96, 0.15), transparent 70%);
+      }
+      .trophy-image {
+        width: 200px;
+        height: auto;
+        margin-bottom: 1rem;
+        filter: drop-shadow(0 8px 30px rgba(240, 225, 192, 0.4));
+      }
+      .champion-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+      }
+    </style>
+  <script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@18.2.0",
+    "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+    "react/": "https://aistudiocdn.com/react@^19.2.0/",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+  <body class="score-match-background">
+    <div id="root"></div>
+    <script type="module">
+      // --- Bundled Application ---
+      // All TSX/JS files have been compiled into this single script.
+      import React, { useState, useEffect, useCallback, useMemo } from 'react';
+      import ReactDOM from 'react-dom/client';
+
+      // --- From: hooks/useLocalStorage.ts ---
+      function useLocalStorage(key, initialValue) {
+        const [storedValue, setStoredValue] = useState(() => {
+          if (typeof window === "undefined") {
+            return initialValue;
+          }
+          try {
+            const item = window.localStorage.getItem(key);
+            return item ? JSON.parse(item) : initialValue;
+          } catch (error) {
+            console.error("Error reading from localStorage", error);
+            return initialValue;
+          }
+        });
+
+        useEffect(() => {
+          try {
+            const valueToStore =
+              typeof storedValue === "function"
+                ? storedValue(storedValue)
+                : storedValue;
+            window.localStorage.setItem(key, JSON.stringify(valueToStore));
+          } catch (error) {
+            console.error("Error writing to localStorage", error);
+          }
+        }, [key, storedValue]);
+
+        return [storedValue, setStoredValue];
+      }
+
+      // --- From: constants.ts ---
+      const APP_TITLE = "Liga Interna Total 90-Tridente Score Match";
+      const LOCAL_STORAGE_KEY = 'total90-tridente-league';
+      const PARTICIPANTS = [
+        "Sebastian Muñoz", "Nico Chala", "Felipe Flores", "Ignacio Mnztr", "Marcos Arriagada",
+        "Franklin Serrano", "Bastian Carabantes", "Nando Gomez", "Patricio Garcia", "Claudio Arias",
+        "Jonathan Cohen", "Javier Cancino", "Matias Palacios", "Cristian Hidalgo", "Daycel",
+        "Alex Alvezz", "Mauricio Ibarra", "Leo Nuñez", "Nelson Aquino", "Emanuel Sandoval",
+        "Nico Machada", "Sebastian Donatti", "Lucas Sanchez", "Dylan Mendoza", "Richard Fuentes"
+      ];
+      const TROPHY_IMAGE_BASE64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAJMAkMDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1VXVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD2aiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKK-";
+
+      // --- From: components/CustomTrophyIcon.tsx ---
+      const CustomTrophyIcon = ({ className }) => React.createElement("svg", { className: className, viewBox: "0 0 120 150", fill: "none", xmlns: "http://www.w3.org/2000/svg" }, React.createElement("defs", null, React.createElement("linearGradient", { id: "customGoldGradient", x1: "0%", y1: "0%", x2: "100%", y2: "100%" }, React.createElement("stop", { offset: "0%", style: { stopColor: '#F0E1C0', stopOpacity: 1 } }), React.createElement("stop", { offset: "50%", style: { stopColor: '#C5A560', stopOpacity: 1 } }), React.createElement("stop", { offset: "100%", style: { stopColor: '#B48842', stopOpacity: 1 } }))), React.createElement("path", { d: "M50 148 L70 148 L75 140 L45 140 L50 148 Z", fill: "url(#customGoldGradient)" }), React.createElement("rect", { x: "53", y: "130", width: "14", height: "10", fill: "url(#customGoldGradient)" }), React.createElement("path", { d: "M30 60 C 10 70, 10 110, 30 120", stroke: "url(#customGoldGradient)", strokeWidth: "6", strokeLinecap: "round", fill: "transparent" }), React.createElement("path", { d: "M90 60 C 110 70, 110 110, 90 120", stroke: "url(#customGoldGradient)", strokeWidth: "6", strokeLinecap: "round", fill: "transparent" }), React.createElement("path", { d: "M35 125 C 40 135, 80 135, 85 125 L 80 50 C 80 30, 40 30, 40 50 L 35 125 Z", fill: "url(#customGoldGradient)" }), React.createElement("circle", { cx: "60", cy: "85", r: "18", stroke: "url(#customGoldGradient)", strokeWidth: "5", fill: "none" }), React.createElement("path", { d: "M60 2 L60 40 M45 15 L60 2 L75 15 M55 25 L60 2 L65 25", stroke: "url(#customGoldGradient)", strokeWidth: "5", strokeLinecap: "round", strokeLinejoin: "round" }));
+
+      // --- From: components/ChampionView.tsx ---
+      const ChampionView = ({ champion, onClose, onReset }) => {
+          useEffect(() => {
+              const container = document.getElementById('confetti-container');
+              if (!container) return;
+              container.innerHTML = '';
+              for (let i = 0; i < 80; i++) {
+                  const confetti = document.createElement('div');
+                  confetti.className = 'confetti';
+                  const colorClass = Math.random() > 0.66 ? 'gold' : Math.random() > 0.33 ? 'blue' : '';
+                  if (colorClass) confetti.classList.add(colorClass);
+                  confetti.style.left = `${Math.random() * 100}vw`;
+                  confetti.style.animationDuration = `${Math.random() * 3 + 4}s`;
+                  confetti.style.animationDelay = `${Math.random() * 5}s`;
+                  container.appendChild(confetti);
+              }
+          }, []);
+
+          return React.createElement("div", { className: "fixed inset-0 bg-black/90 flex flex-col justify-center items-center z-50 backdrop-blur-md p-4 animate-fade-in" },
+              React.createElement("div", { id: "confetti-container", className: "confetti-container" }),
+              React.createElement("div", { className: "text-center" },
+                  React.createElement("img", {
+                      src: TROPHY_IMAGE_BASE64,
+                      alt: "Trofeo del Campeón",
+                      className: "w-64 sm:w-80 h-auto mx-auto drop-shadow-[0_5px_35px_rgba(240,225,192,0.5)]"
+                  }),
+                  React.createElement("p", { className: "font-teko text-5xl sm:text-7xl text-white mt-6 text-shadow-lg animate-pulse" }, champion.name),
+                  React.createElement("div", { className: "mt-10 flex flex-col sm:flex-row gap-4 justify-center" },
+                    React.createElement("button", { onClick: onClose, className: "px-8 py-3 bg-brand-gold hover:bg-yellow-500 text-brand-blue font-oswald uppercase font-bold rounded-md transition-colors text-lg" }, "Ver Bracket Final"),
+                    React.createElement("button", { onClick: onReset, className: "px-8 py-3 bg-red-800/90 hover:bg-red-700 text-white font-oswald uppercase font-bold rounded-md transition-colors text-lg" }, "Volver al Inicio")
+                  )
+              )
+          );
+      };
+
+      // --- From: components/icons/ClipboardIcon.tsx ---
+      const ClipboardIcon = ({ className }) => React.createElement("svg", { xmlns: "http://www.w3.org/2000/svg", className: className, fill: "none", viewBox: "0 0 24 24", stroke: "currentColor", strokeWidth: 2 }, React.createElement("path", { strokeLinecap: "round", strokeLinejoin: "round", d: "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" }));
+
+      // --- From: components/ScoreModal.tsx ---
+      const ScoreModal = ({ match, players, onClose, onSave }) => {
+        const [score1, setScore1] = useState(match.score1?.toString() ?? '');
+        const [score2, setScore2] = useState(match.score2?.toString() ?? '');
+        const player1 = players.find(p => p.id === match.player1Id);
+        const player2 = players.find(p => p.id === match.player2Id);
+        const handleSave = () => {
+          const s1 = parseInt(score1, 10);
+          const s2 = parseInt(score2, 10);
+          if (!isNaN(s1) && !isNaN(s2)) {
+            onSave(match.id, s1, s2);
+            onClose();
+          }
+        };
+        if (!player1 || !player2) return null;
+        return React.createElement("div", { className: "fixed inset-0 bg-black bg-opacity-80 flex justify-center items-center z-50 backdrop-blur-sm p-4" }, React.createElement("div", { className: "card-style w-full max-w-lg" }, React.createElement("div", { className: "card-header" }, "Ingresar Resultado"), React.createElement("div", { className: "p-6 sm:p-8" }, React.createElement("div", { className: "flex justify-around items-center text-center mb-6" }, React.createElement("div", { className: "flex-1 px-1" }, React.createElement("p", { className: "font-oswald font-bold text-lg sm:text-xl text-brand-gold-light truncate" }, player1.name), React.createElement("input", { type: "number", value: score1, onChange: (e) => setScore1(e.target.value), className: "mt-2 w-20 sm:w-24 font-teko text-center bg-brand-blue text-brand-gold-light text-4xl sm:text-5xl p-2 rounded border-2 border-brand-gold/50 focus:outline-none focus:ring-2 focus:ring-brand-gold", min: "0" })), React.createElement("div", { className: "font-teko text-4xl sm:text-6xl font-bold text-brand-gold-light mx-2 sm:mx-4" }, "-"), React.createElement("div", { className: "flex-1 px-1" }, React.createElement("p", { className: "font-oswald font-bold text-lg sm:text-xl text-brand-gold-light truncate" }, player2.name), React.createElement("input", { type: "number", value: score2, onChange: (e) => setScore2(e.target.value), className: "mt-2 w-20 sm:w-24 font-teko text-center bg-brand-blue text-brand-gold-light text-4xl sm:text-5xl p-2 rounded border-2 border-brand-gold/50 focus:outline-none focus:ring-2 focus:ring-brand-gold", min: "0" }))), React.createElement("div", { className: "flex justify-center space-x-4 mt-8" }, React.createElement("button", { onClick: onClose, className: "px-6 py-2 sm:px-8 sm:py-3 bg-gray-700 hover:bg-gray-800 text-white font-oswald uppercase rounded-md transition-colors text-sm sm:text-base" }, "Cancelar"), React.createElement("button", { onClick: handleSave, className: "px-6 py-2 sm:px-8 sm:py-3 bg-brand-gold hover:bg-yellow-500 text-brand-blue font-oswald uppercase font-bold rounded-md transition-colors text-sm sm:text-base" }, "Guardar")))));
+      };
+
+      // --- From: components/Countdown.tsx ---
+      const Countdown = ({ targetDate, setTargetDate }) => {
+        const calculateTimeLeft = (target) => {
+          if (!target) return null;
+          const difference = +new Date(target) - +new Date();
+          if (difference <= 0) return { days: 0, hours: 0, minutes: 0, seconds: 0 };
+          return { days: Math.floor(difference / (1000 * 60 * 60 * 24)), hours: Math.floor((difference / (1000 * 60 * 60)) % 24), minutes: Math.floor((difference / 1000 / 60) % 60), seconds: Math.floor((difference / 1000) % 60) };
+        };
+        const [timeLeft, setTimeLeft] = useState(() => calculateTimeLeft(targetDate));
+        const [dateInput, setDateInput] = useState('');
+        const [timeInput, setTimeInput] = useState('');
+        const [linkCopied, setLinkCopied] = useState(false);
+        useEffect(() => {
+          const hash = window.location.hash;
+          if (hash.startsWith('#timer=')) {
+            const dateFromHash = decodeURIComponent(hash.substring(7));
+            if (!isNaN(new Date(dateFromHash).getTime())) {
+              setTargetDate(dateFromHash);
+            }
+          }
+        }, [setTargetDate]);
+        useEffect(() => {
+          if (!targetDate) { setTimeLeft(null); return; }
+          setTimeLeft(calculateTimeLeft(targetDate));
+          const timer = setInterval(() => setTimeLeft(calculateTimeLeft(targetDate)), 1000);
+          return () => clearInterval(timer);
+        }, [targetDate]);
+        const handleSetTimer = () => {
+          if (dateInput && timeInput) {
+            const newTargetDate = `${dateInput}T${timeInput}`;
+            setTargetDate(newTargetDate);
+            window.location.hash = `timer=${encodeURIComponent(newTargetDate)}`;
+          }
+        };
+        const handleStopTimer = () => { setTargetDate(null); window.location.hash = ''; };
+        const handleShare = () => {
+          if (targetDate) {
+            const url = `${window.location.origin}${window.location.pathname}#timer=${encodeURIComponent(targetDate)}`;
+            navigator.clipboard.writeText(url).then(() => {
+              setLinkCopied(true);
+              setTimeout(() => setLinkCopied(false), 2000);
+            }).catch(err => {
+              console.error('Error al copiar enlace al portapapeles: ', err);
+              alert('No se pudo copiar el enlace automáticamente. Por favor, cópialo manualmente:\n\n' + url);
+            });
+          }
+        };
+        const isTimeUp = timeLeft && Object.values(timeLeft).every(v => v === 0);
+        return React.createElement("div", { className: "card-style" }, React.createElement("h2", { className: "card-header" }, "Plazo de la Fecha"), React.createElement("div", { className: "p-6" }, targetDate && timeLeft ? React.createElement("div", { className: "flex justify-center flex-wrap gap-4 md:gap-6 my-4" }, isTimeUp ? React.createElement("p", { className: "font-teko text-5xl text-red-500 text-shadow-md" }, "¡TIEMPO CUMPLIDO!") : Object.entries(timeLeft).map(([interval, value]) => React.createElement("div", { key: interval, className: "flex flex-col items-center bg-black/30 p-4 rounded-lg min-w-[90px] border-b-4 border-brand-gold/50" }, React.createElement("span", { className: "font-teko text-7xl font-bold text-brand-gold-light leading-none" }, value.toString().padStart(2, '0')), React.createElement("span", { className: "text-sm uppercase text-brand-gold font-oswald" }, interval)))) : React.createElement("p", { className: "text-center text-brand-gold-light my-8 font-oswald text-xl" }, "No hay temporizador activo."), React.createElement("div", { className: "flex flex-col sm:flex-row gap-4 justify-center items-center mt-6 border-t border-brand-gold/20 pt-6" }, React.createElement("input", { type: "date", onChange: e => setDateInput(e.target.value), className: "p-2 rounded bg-brand-blue border border-brand-gold text-brand-gold-light focus:outline-none focus:ring-2 focus:ring-brand-gold" }), React.createElement("input", { type: "time", onChange: e => setTimeInput(e.target.value), className: "p-2 rounded bg-brand-blue border border-brand-gold text-brand-gold-light focus:outline-none focus:ring-2 focus:ring-gold" }), React.createElement("button", { onClick: handleSetTimer, className: "px-4 py-2 bg-brand-gold text-brand-blue font-bold rounded hover:bg-yellow-500 transition-colors uppercase font-oswald" }, "Establecer")), targetDate && React.createElement("div", { className: "flex justify-center items-center gap-4 text-center mt-4" }, React.createElement("button", { onClick: handleShare, className: "inline-flex items-center gap-2 px-4 py-2 bg-transparent border border-brand-gold text-brand-gold font-bold rounded hover:bg-brand-gold hover:text-brand-blue transition-colors" }, React.createElement(ClipboardIcon, { className: "w-5 h-5" }), linkCopied ? '¡Enlace Copiado!' : 'Compartir'), React.createElement("button", { onClick: handleStopTimer, className: "px-4 py-2 bg-red-800 text-white font-bold rounded hover:bg-red-900 transition-colors" }, "Detener"))));
+      };
+
+      // --- From: components/Fixtures.tsx ---
+      const Fixtures = ({ groups, fixtures, allPlayers, updateMatchScore }) => {
+        const [selectedGroup, setSelectedGroup] = useState(groups[0]?.name || '');
+        const [selectedRound, setSelectedRound] = useState('Ronda 1');
+        const [editingMatch, setEditingMatch] = useState(null);
+        const groupFixtures = fixtures[selectedGroup] || [];
+        const rounds = groupFixtures.map(r => r.name);
+        const currentRoundMatches = groupFixtures.find(r => r.name === selectedRound)?.matches || [];
+        const handleSaveScore = (matchId, score1, score2) => updateMatchScore(matchId, score1, score2, selectedGroup);
+        const getPlayerName = (id) => allPlayers.find(p => p.id === id)?.name || 'N/A';
+        return React.createElement("div", { className: "card-style" }, React.createElement("h2", { className: "card-header" }, "Partidos de la Fecha"), React.createElement("div", { className: "p-4 sm:p-6" }, React.createElement("div", { className: "flex flex-wrap justify-center gap-4 mb-8" }, React.createElement("div", { className: "flex flex-col" }, React.createElement("label", { className: "text-brand-gold-light mb-1 text-sm font-oswald" }, "Grupo:"), React.createElement("select", { value: selectedGroup, onChange: e => setSelectedGroup(e.target.value), className: "p-2 rounded bg-brand-blue border border-brand-gold text-brand-gold-light focus:outline-none focus:ring-2 focus:ring-brand-gold" }, groups.map(g => React.createElement("option", { key: g.name, value: g.name }, g.name)))), React.createElement("div", { className: "flex flex-col" }, React.createElement("label", { className: "text-brand-gold-light mb-1 text-sm font-oswald" }, "Ronda:"), React.createElement("select", { value: selectedRound, onChange: e => setSelectedRound(e.target.value), className: "p-2 rounded bg-brand-blue border border-brand-gold text-brand-gold-light focus:outline-none focus:ring-2 focus:ring-brand-gold" }, rounds.map(r => React.createElement("option", { key: r, value: r }, r))))), React.createElement("div", { className: "space-y-4 max-w-3xl mx-auto" }, currentRoundMatches.map(match => React.createElement("div", { key: match.id, onClick: () => setEditingMatch(match), className: "bg-black/20 p-3 sm:p-4 rounded-lg flex justify-between items-center cursor-pointer transition-all border-2 border-transparent hover:border-brand-gold hover:bg-black/30" }, React.createElement("span", { className: "text-right flex-1 font-oswald text-base sm:text-xl truncate pr-2 sm:pr-4 text-brand-gold-light" }, getPlayerName(match.player1Id)), React.createElement("div", { className: "text-center font-teko text-3xl sm:text-4xl text-brand-gold bg-black/30 px-3 py-1 rounded-md" }, match.score1 !== null ? `${match.score1} - ${match.score2}` : 'VS'), React.createElement("span", { className: "text-left flex-1 font-oswald text-base sm:text-xl truncate pl-2 sm:pl-4 text-brand-gold-light" }, getPlayerName(match.player2Id)))), currentRoundMatches.length === 0 && React.createElement("p", { className: "text-center text-brand-gold-light" }, "No hay partidos para esta ronda."))), editingMatch && React.createElement(ScoreModal, { match: editingMatch, players: allPlayers, onClose: () => setEditingMatch(null), onSave: handleSaveScore }));
+      };
+      
+      // --- From: components/GroupTables.tsx ---
+      const GroupTables = ({ groups, allPlayers, onQualify, qualifiedPlayers }) => {
+        const tableHeaders = ['#', 'Jugador', 'PJ', 'V', 'E', 'D', 'GF', 'GC', 'DG', 'PTS'];
+        const sortPlayers = (players) => [...players].sort((a, b) => {
+          if (b.points !== a.points) return b.points - a.points;
+          if (b.goalDifference !== a.goalDifference) return b.goalDifference - a.goalDifference;
+          if (b.goalsFor !== a.goalsFor) return b.goalsFor - a.goalsFor;
+          return a.name.localeCompare(b.name);
+        });
+        const [selectedPlayers, setSelectedPlayers] = useState(qualifiedPlayers);
+        const handleSelectPlayer = (groupName, playerId) => {
+          setSelectedPlayers(prev => {
+            const currentSelection = prev[groupName] || [];
+            const newSelection = currentSelection.includes(playerId) ? currentSelection.filter(id => id !== playerId) : [...currentSelection, playerId];
+            return { ...prev, [groupName]: newSelection };
+          });
+        };
+        const handleConfirmQualification = (groupName) => onQualify(groupName, selectedPlayers[groupName] || []);
+        return React.createElement("div", { className: "space-y-12" }, groups.map(group => {
+          const sortedGroupPlayers = sortPlayers(group.players);
+          return React.createElement("div", { key: group.name, className: "card-style" }, React.createElement("h3", { className: "card-header" }, group.name), React.createElement("div", { className: "overflow-x-auto" }, React.createElement("table", { className: "w-full text-left text-xs sm:text-sm md:text-base" }, React.createElement("thead", { className: "font-oswald uppercase text-brand-gold/80 bg-black/30" }, React.createElement("tr", null, tableHeaders.map(header => React.createElement("th", { key: header, scope: "col", className: `py-3 px-1 sm:px-2 ${header === 'Jugador' ? 'text-left' : 'text-center'}` }, header)))), React.createElement("tbody", null, sortedGroupPlayers.map((player, index) => {
+            const isSelected = selectedPlayers[group.name]?.includes(player.id);
+            const isQualifiedZone = index < 4;
+            return React.createElement("tr", { key: player.id, className: `border-b border-brand-gold/20 transition-colors cursor-pointer hover:bg-brand-gold/20 ${isQualifiedZone ? 'bg-gradient-to-r from-green-600/30 to-transparent' : ''} ${isSelected ? 'bg-yellow-500/40' : ''}`, onClick: () => handleSelectPlayer(group.name, player.id) }, React.createElement("td", { className: "py-3 px-1 sm:px-2 text-center font-bold" }, index + 1), React.createElement("td", { className: "py-3 px-1 sm:px-2 font-semibold text-brand-gold-light whitespace-nowrap" }, player.name), React.createElement("td", { className: "py-3 px-1 sm:px-2 text-center" }, player.played), React.createElement("td", { className: "py-3 px-1 sm:px-2 text-center" }, player.wins), React.createElement("td", { className: "py-3 px-1 sm:px-2 text-center" }, player.draws), React.createElement("td", { className: "py-3 px-1 sm:px-2 text-center" }, player.losses), React.createElement("td", { className: "py-3 px-1 sm:px-2 text-center" }, player.goalsFor), React.createElement("td", { className: "py-3 px-1 sm:px-2 text-center" }, player.goalsAgainst), React.createElement("td", { className: "py-3 px-1 sm:px-2 text-center" }, player.goalDifference), React.createElement("td", { className: "py-3 px-1 sm:px-2 text-center font-bold text-brand-gold-light font-oswald text-base sm:text-lg" }, player.points));
+          })))), React.createElement("div", { className: "mt-6 text-center p-4 bg-black/20" }, React.createElement("button", { onClick: () => handleConfirmQualification(group.name), className: "px-6 py-2 bg-brand-gold text-brand-blue font-bold rounded hover:bg-yellow-500 disabled:bg-gray-600 disabled:text-gray-300 disabled:cursor-not-allowed transition-colors font-oswald uppercase", disabled: (selectedPlayers[group.name]?.length || 0) !== 4 }, "Confirmar 4 Clasificados")));
+        }));
+      };
+      
+      // --- From: components/KnockoutBracket.tsx ---
+      const KnockoutMatchCard = ({ match, players, onClick }) => {
+        const player1 = players.find(p => p.id === match.player1Id);
+        const player2 = players.find(p => p.id === match.player2Id);
+
+        const renderPlayer = (player, score, isWinner) => (
+          React.createElement("div", { className: `knockout-player ${isWinner ? 'winner' : ''}` },
+            React.createElement("span", { className: "knockout-player-name" }, player?.name ?? '...'),
+            React.createElement("span", { className: "knockout-player-score" }, score ?? '-')
+          )
+        );
+
+        const hasPlayers = player1 && player2;
+        const canEdit = hasPlayers && !match.winnerId;
+
+        return (
+          React.createElement("div", {
+            onClick: canEdit ? onClick : undefined,
+            className: `knockout-match ${canEdit ? 'editable' : ''}`
+          },
+            renderPlayer(player1, match.score1, match.winnerId === player1?.id),
+            React.createElement("div", { className: "knockout-player-separator" }),
+            renderPlayer(player2, match.score2, match.winnerId === player2?.id)
+          )
+        );
+      };
+
+      const KnockoutBracket = ({ matches, players, onUpdateWinner }) => {
+        const [editingMatch, setEditingMatch] = useState(null);
+
+        if (matches.length === 0) {
+          return React.createElement("div", { className: "text-center p-8 card-style" },
+            React.createElement("h2", { className: "card-header" }, "Ronda Eliminatoria (Play-off)"),
+            React.createElement("p", { className: "text-brand-gold-light mt-4 p-6 text-xl font-oswald" }, "La fase de grupos aún no ha terminado o los clasificados no han sido definidos.")
+          );
+        }
+
+        const handleSaveScore = (matchId, score1, score2) => {
+          const match = editingMatch;
+          if (!match) return;
+          const winnerId = score1 > score2 ? match.player1Id : score2 > score1 ? match.player2Id : null;
+          if (winnerId === null) {
+            alert("En los play-offs, debe haber un ganador. No se permiten empates.");
+            return;
+          }
+          onUpdateWinner(match.id, winnerId, score1, score2);
+          setEditingMatch(null);
+        };
+
+        const roundsData = [
+          { name: 'Octavos de Final', key: 'Round of 16', matches: matches.filter(m => m.round === 'Round of 16').sort((a,b) => a.id - b.id) },
+          { name: 'Cuartos de Final', key: 'Quarter Finals', matches: matches.filter(m => m.round === 'Quarter Finals').sort((a,b) => a.id - b.id) },
+          { name: 'Semifinales', key: 'Semi Finals', matches: matches.filter(m => m.round === 'Semi Finals').sort((a,b) => a.id - b.id) },
+          { name: 'Final', key: 'Final', matches: matches.filter(m => m.round === 'Final') }
+        ];
+
+        const champion = matches.find(m => m.round === 'Final' && m.winnerId !== null);
+        const championPlayer = players.find(p => p.id === champion?.winnerId);
+
+        return React.createElement("div", { className: "w-full" },
+          React.createElement("h2", { className: "font-oswald text-3xl md:text-4xl text-center text-brand-gold mb-8 text-shadow-lg uppercase tracking-widest" }, "Fase Final"),
+          React.createElement("div", { className: "knockout-container-wrapper" },
+            React.createElement("div", { className: "bracket" },
+              roundsData.map(round =>
+                React.createElement("div", { key: round.key, className: `bracket-round ${round.key.replace(/ /g, '-').toLowerCase()} ${round.key === 'Final' ? 'final' : ''}` },
+                  React.createElement("h3", { className: "bracket-round-title" }, round.name),
+                  round.matches.map(match =>
+                    React.createElement("div", { key: match.id, className: "match-wrapper" },
+                      React.createElement(KnockoutMatchCard, {
+                        match: match,
+                        players: players,
+                        onClick: () => setEditingMatch(match)
+                      })
+                    )
+                  )
+                )
+              ),
+              championPlayer && React.createElement("div", { className: "bracket-round champion-trophy" },
+                 React.createElement("h3", { className: "bracket-round-title" }, "Campeón"),
+                 React.createElement("div", { className: "champion-box" },
+                    React.createElement("img", { src: TROPHY_IMAGE_BASE64, alt: "Trofeo del Campeón", className: "trophy-image" }),
+                    React.createElement("p", { className: "font-oswald text-3xl text-white mt-1 text-shadow-lg" }, championPlayer.name)
+                 )
+              )
+            )
+          ),
+          editingMatch && React.createElement(ScoreModal, {
+            match: editingMatch,
+            players: players,
+            onClose: () => setEditingMatch(null),
+            onSave: handleSaveScore
+          })
+        );
+      };
+
+      // --- From: App.tsx ---
+      const App = () => {
+        const initialAppState = { groups: [], fixtures: {}, knockout: [], countdownTarget: null, isInitialized: false, qualifiedPlayers: {} };
+        const shuffleArray = (array) => {
+          const newArray = [...array];
+          for (let i = newArray.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+          }
+          return newArray;
+        };
+        const [activeView, setActiveView] = useState('groups');
+        const [state, setState] = useLocalStorage(LOCAL_STORAGE_KEY, initialAppState);
+        const [showChampion, setShowChampion] = useState(false);
+        const allPlayers = useMemo(() => state.groups.flatMap(g => g.players), [state.groups]);
+        
+        const finalMatch = useMemo(() => state.knockout.find(m => m.round === 'Final'), [state.knockout]);
+        const champion = useMemo(() => {
+            if (finalMatch && finalMatch.winnerId) {
+                return allPlayers.find(p => p.id === finalMatch.winnerId);
+            }
+            return null;
+        }, [finalMatch, allPlayers]);
+        
+        useEffect(() => {
+          if (champion && !showChampion) {
+            setShowChampion(true);
+          }
+        }, [champion, showChampion]);
+
+        const initializeState = useCallback(() => {
+          const shuffledParticipants = shuffleArray(PARTICIPANTS);
+          const allPlayers = shuffledParticipants.map((name, index) => ({ id: index + 1, name }));
+          const groups = [{ name: 'Grupo A', players: [] }, { name: 'Grupo B', players: [] }, { name: 'Grupo C', players: [] }, { name: 'Grupo D', players: [] }];
+          const groupSizes = [6, 6, 6, 7];
+          let playerIndex = 0;
+          groups.forEach((group, i) => {
+            for (let j = 0; j < groupSizes[i]; j++) {
+              const player = allPlayers[playerIndex];
+              if (player) {
+                const playerStats = { ...player, played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, goalDifference: 0, points: 0 };
+                group.players.push(playerStats);
+                playerIndex++;
+              }
+            }
+          });
+          const fixtures = {};
+          groups.forEach(group => {
+            const groupFixtures = [];
+            const players = group.players;
+            const numPlayers = players.length;
+            const rounds = numPlayers % 2 === 0 ? numPlayers - 1 : numPlayers;
+            const playerIds = players.map(p => p.id);
+            if (numPlayers % 2 !== 0) playerIds.push(-1);
+            for (let r = 0; r < rounds; r++) {
+              const roundMatches = [];
+              for (let i = 0; i < playerIds.length / 2; i++) {
+                const p1 = playerIds[i];
+                const p2 = playerIds[playerIds.length - 1 - i];
+                if (p1 !== -1 && p2 !== -1) {
+                  roundMatches.push({ id: `${group.name}-R${r + 1}-M${i + 1}`, player1Id: p1, player2Id: p2, score1: null, score2: null });
+                }
+              }
+              groupFixtures.push({ name: `Ronda ${r + 1}`, matches: roundMatches });
+              playerIds.splice(1, 0, playerIds.pop());
+            }
+            fixtures[group.name] = groupFixtures;
+          });
+          setState(prev => ({ ...initialAppState, groups, fixtures, isInitialized: true, countdownTarget: prev.countdownTarget }));
+        }, [setState]);
+        const updateMatchScore = useCallback((matchId, score1, score2, groupName) => {
+          setState(prev => {
+            const newGroups = JSON.parse(JSON.stringify(prev.groups));
+            const newFixtures = JSON.parse(JSON.stringify(prev.fixtures));
+            const group = newGroups.find(g => g.name === groupName);
+            if (!group) return prev;
+            let matchToUpdate;
+            for (const round of newFixtures[groupName]) {
+              matchToUpdate = round.matches.find(m => m.id === matchId);
+              if (matchToUpdate) break;
+            }
+            if (!matchToUpdate) return prev;
+            const oldScore1 = matchToUpdate.score1;
+            const oldScore2 = matchToUpdate.score2;
+            const player1 = group.players.find(p => p.id === matchToUpdate.player1Id);
+            const player2 = group.players.find(p => p.id === matchToUpdate.player2Id);
+            if (!player1 || !player2) return prev;
+            if (oldScore1 !== null && oldScore2 !== null) {
+              player1.played--; player2.played--;
+              player1.goalsFor -= oldScore1; player1.goalsAgainst -= oldScore2;
+              player2.goalsFor -= oldScore2; player2.goalsAgainst -= oldScore1;
+              if (oldScore1 > oldScore2) { player1.wins--; player2.losses--; player1.points -= 3; }
+              else if (oldScore1 < oldScore2) { player2.wins--; player1.losses--; player2.points -= 3; }
+              else { player1.draws--; player2.draws--; player1.points -= 1; player2.points -= 1; }
+            }
+            matchToUpdate.score1 = score1; matchToUpdate.score2 = score2;
+            player1.played++; player2.played++;
+            player1.goalsFor += score1; player1.goalsAgainst += score2;
+            player2.goalsFor += score2; player2.goalsAgainst += score1;
+            if (score1 > score2) { player1.wins++; player2.losses++; player1.points += 3; }
+            else if (score1 < oldScore2) { player2.wins++; player1.losses++; player2.points += 3; }
+            else { player1.draws++; player2.draws++; player1.points += 1; player2.points += 1; }
+            player1.goalDifference = player1.goalsFor - player1.goalsAgainst;
+            player2.goalDifference = player2.goalsFor - player2.goalsAgainst;
+            return { ...prev, groups: newGroups, fixtures: newFixtures };
+          });
+        }, [setState]);
+        const handleSetCountdown = useCallback((date) => setState(prev => ({ ...prev, countdownTarget: date })), [setState]);
+        const handleQualifyPlayers = useCallback((groupName, playerIds) => { setState(prev => ({ ...prev, qualifiedPlayers: { ...prev.qualifiedPlayers, [groupName]: playerIds } })); }, [setState]);
+        const generateKnockout = useCallback(() => {
+          const allQualifiedIds = Object.values(state.qualifiedPlayers).flat();
+          if (allQualifiedIds.length !== 16) { alert("Se necesitan 16 jugadores clasificados (4 de cada grupo) para generar los play-offs."); return; }
+          const { 'Grupo A': a, 'Grupo B': b, 'Grupo C': c, 'Grupo D': d } = state.qualifiedPlayers;
+          
+          // Se corrigen los enfrentamientos de los grupos C y D para seguir la lógica correcta.
+          const roundOf16Pairs = [
+            // Lado A/B del bracket
+            { p1: a[0], p2: b[3] }, // 1A vs 4B
+            { p1: b[1], p2: a[2] }, // 2B vs 3A
+            { p1: b[0], p2: a[3] }, // 1B vs 4A
+            { p1: a[1], p2: b[2] }, // 2A vs 3B
+            
+            // Lado C/D del bracket (CORREGIDO)
+            { p1: c[0], p2: d[3] }, // 1C vs 4D
+            { p1: d[1], p2: c[2] }, // 2D vs 3C
+            { p1: d[0], p2: c[3] }, // 1D vs 4C
+            { p1: c[1], p2: d[2] }  // 2C vs 3D
+          ];
+          
+          const matches = []; let id = 1;
+          for (let i = 0; i < 8; i++) { matches.push({ id: id++, round: 'Round of 16', player1Id: roundOf16Pairs[i].p1, player2Id: roundOf16Pairs[i].p2, winnerId: null, score1: null, score2: null, nextMatchId: 9 + Math.floor(i / 2), position: i % 2 === 0 ? 'top' : 'bottom' }); }
+          for (let i = 0; i < 4; i++) { matches.push({ id: id++, round: 'Quarter Finals', player1Id: null, player2Id: null, winnerId: null, score1: null, score2: null, nextMatchId: 13 + Math.floor(i / 2), position: i % 2 === 0 ? 'top' : 'bottom' }); }
+          for (let i = 0; i < 2; i++) { matches.push({ id: id++, round: 'Semi Finals', player1Id: null, player2Id: null, winnerId: null, score1: null, score2: null, nextMatchId: 15, position: i % 2 === 0 ? 'top' : 'bottom' }); }
+          matches.push({ id: id++, round: 'Final', player1Id: null, player2Id: null, winnerId: null, score1: null, score2: null, nextMatchId: null, position: 'top' });
+          setState(prev => ({ ...prev, knockout: matches })); setActiveView('playoffs');
+        }, [state.qualifiedPlayers, setState]);
+        const updateKnockoutWinner = useCallback((matchId, winnerId, score1, score2) => {
+          setState(prev => {
+            const newKnockout = JSON.parse(JSON.stringify(prev.knockout));
+            const match = newKnockout.find(m => m.id === matchId);
+            if (!match || match.winnerId) return prev;
+            match.winnerId = winnerId; match.score1 = score1; match.score2 = score2;
+            if (match.nextMatchId) {
+              const nextMatch = newKnockout.find(m => m.id === match.nextMatchId);
+              if (nextMatch) { if (match.position === 'top') nextMatch.player1Id = winnerId; else nextMatch.player2Id = winnerId; }
+            }
+            return { ...prev, knockout: newKnockout };
+          });
+        }, [setState]);
+        const resetTournament = () => {
+          if (window.confirm('¿Estás seguro de volver al inicio? Todo el progreso del torneo actual será eliminado.')) {
+            window.localStorage.removeItem(LOCAL_STORAGE_KEY);
+            window.location.reload();
+          }
+        };
+        const renderView = () => {
+          switch (activeView) {
+            case 'groups': return React.createElement(GroupTables, { groups: state.groups, allPlayers: allPlayers, onQualify: handleQualifyPlayers, qualifiedPlayers: state.qualifiedPlayers });
+            case 'playoffs': return React.createElement(KnockoutBracket, { matches: state.knockout, players: allPlayers, onUpdateWinner: updateKnockoutWinner });
+            case 'fixtures': return React.createElement(Fixtures, { groups: state.groups, fixtures: state.fixtures, allPlayers: allPlayers, updateMatchScore: updateMatchScore });
+            default: return null;
+          }
+        };
+        if (!state.isInitialized) {
+          return React.createElement("div", { className: "min-h-screen flex flex-col justify-center items-center p-4 text-center" }, 
+              React.createElement(CustomTrophyIcon, { className: "w-24 h-24 sm:w-32 sm:h-32 drop-shadow-[0_5px_15px_rgba(252,211,77,0.3)]" }), 
+              React.createElement("h1", { className: "font-oswald text-3xl sm:text-4xl md:text-5xl text-brand-gold mt-4 text-shadow-lg uppercase tracking-wider" }, APP_TITLE), 
+              React.createElement("div", { className: "my-8 max-w-4xl w-full card-style p-6" },
+                  React.createElement("h2", { className: "font-oswald text-2xl text-brand-gold mb-4" }, "Lista de Participantes"),
+                  React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-4 gap-y-2 text-brand-gold-light text-left" },
+                      PARTICIPANTS.map(name => React.createElement("p", { key: name, className: "truncate pl-2" }, `• ${name}`))
+                  )
+              ),
+              React.createElement("button", { onClick: initializeState, className: "btn-primary" }, "Sortear Grupos y Comenzar")
+          );
+        }
+        return React.createElement("div", { className: "min-h-screen p-2 sm:p-4 md:p-8" }, 
+            showChampion && champion ? React.createElement(ChampionView, { champion: champion, onClose: () => setShowChampion(false), onReset: resetTournament }) : null,
+            React.createElement("header", { className: "text-center mb-8" }, React.createElement("div", { className: "flex justify-center items-center gap-2 sm:gap-4" }, React.createElement(CustomTrophyIcon, { className: "w-12 h-12 sm:w-16 sm:h-16 md:w-20 md:h-20" }), React.createElement("h1", { className: "font-oswald text-xl sm:text-3xl md:text-5xl text-brand-gold text-shadow-md uppercase tracking-wide" }, APP_TITLE))), React.createElement("nav", { className: "flex justify-center flex-wrap gap-2 md:gap-4 mb-8 bg-black/30 p-2 rounded-lg max-w-lg sm:max-w-xl mx-auto" }, React.createElement("button", { key: "groups", onClick: () => setActiveView('groups'), className: `btn-secondary flex-grow ${activeView === 'groups' ? 'btn-active' : 'btn-inactive'}` }, "Grupos"), React.createElement("button", { key: "fixtures", onClick: () => setActiveView('fixtures'), className: `btn-secondary flex-grow ${activeView === 'fixtures' ? 'btn-active' : 'btn-inactive'}` }, "Partidos"), React.createElement("button", { key: "playoffs", onClick: () => setActiveView('playoffs'), className: `btn-secondary flex-grow ${activeView === 'playoffs' ? 'btn-active' : 'btn-inactive'}` }, "Play-offs"), React.createElement("button", { key: "back", onClick: resetTournament, className: "btn-secondary flex-grow bg-red-800/90 hover:bg-red-700 text-white" }, "Volver al Inicio")), React.createElement("main", { className: "max-w-7xl mx-auto" }, React.createElement("div", { className: "mb-8" }, React.createElement(Countdown, { targetDate: state.countdownTarget, setTargetDate: handleSetCountdown })), activeView === 'groups' && Object.values(state.qualifiedPlayers).flat().length !== 16 && React.createElement("div", { className: "text-center my-4 p-4 card-style rounded-lg border-2 border-yellow-500/50" }, React.createElement("p", { className: "font-semibold text-yellow-300 text-base sm:text-lg font-oswald" }, "Selecciona 4 jugadores de cada grupo y confirma para generar los play-offs.")), activeView === 'groups' && Object.values(state.qualifiedPlayers).flat().length === 16 && React.createElement("div", { className: "text-center my-6" }, React.createElement("button", { onClick: generateKnockout, className: "px-6 py-3 sm:px-8 text-lg sm:text-xl bg-green-600 text-white font-bold rounded-lg shadow-lg hover:bg-green-700 transition-all transform hover:scale-105 font-oswald uppercase" }, "Generar Play-offs")), renderView()));
+      };
+      
+      // --- From: index.tsx ---
+      const rootElement = document.getElementById('root');
+      if (!rootElement) {
+        throw new Error("Could not find root element to mount to");
+      }
+      const root = ReactDOM.createRoot(rootElement);
+      root.render(React.createElement(React.StrictMode, null, React.createElement(App, null)));
+    </script>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>
