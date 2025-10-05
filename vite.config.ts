@@ -7,7 +7,8 @@ export default defineConfig(({ mode }) => {
     return {
       server: {
         port: 3000,
-        host: '0.0.0.0',
+        host: true,
+         allowedHosts: ['rhonda-unideating-ciara.ngrok-free.dev'],
       },
       plugins: [react()],
       define: {

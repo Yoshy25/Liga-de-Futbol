@@ -1,6 +1,4 @@
-
-
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { createInitialTournamentData } from './constants';
 import { TournamentData, AppView, Group, Match, TeamStats, PlayoffMatch } from './types';
 import GroupTable from './components/GroupTable';
@@ -9,328 +7,595 @@ import Fixtures from './components/Fixtures';
 import { TrophyIcon } from './components/TrophyIcon';
 import PlayoffBracket from './components/PlayoffBracket';
 
-const App: React.FC = () => {
-  const [tournamentData, setTournamentData] = useState<TournamentData | null>(null);
-  const [activeView, setActiveView] = useState<AppView>(AppView.GROUPS);
-  const [deadlineInput, setDeadlineInput] = useState<string>('');
+const APP_TITLE = "Liga Interna Total 90-Tridente Score Match";
+const LOCAL_STORAGE_KEY = 'total90-tridente-league';
+
+// Custom hook for localStorage
+function useLocalStorage(key: string, initialValue: any) {
+  const [storedValue, setStoredValue] = useState(() => {
+    if (typeof window === "undefined") {
+      return initialValue;
+    }
+    try {
+      const item = window.localStorage.getItem(key);
+      return item ? JSON.parse(item) : initialValue;
+    } catch (error) {
+      console.error("Error reading from localStorage", error);
+      return initialValue;
+    }
+  });
 
   useEffect(() => {
     try {
-      const savedData = localStorage.getItem('tournamentData');
-      if (savedData) {
-        setTournamentData(JSON.parse(savedData));
-      } else {
-        const initialData = createInitialTournamentData();
-        setTournamentData(initialData);
-        localStorage.setItem('tournamentData', JSON.stringify(initialData));
-      }
+      const valueToStore = typeof storedValue === "function" ? storedValue(storedValue) : storedValue;
+      window.localStorage.setItem(key, JSON.stringify(valueToStore));
     } catch (error) {
-      console.error("Failed to load or initialize tournament data:", error);
-      const initialData = createInitialTournamentData();
-      setTournamentData(initialData);
+      console.error("Error writing to localStorage", error);
     }
-  }, []);
+  }, [key, storedValue]);
 
-  useEffect(() => {
-    if (tournamentData) {
-      localStorage.setItem('tournamentData', JSON.stringify(tournamentData));
-      if (tournamentData.countdownDeadline) {
-         const date = new Date(tournamentData.countdownDeadline);
-         const formattedDate = date.toISOString().slice(0, 16);
-         setDeadlineInput(formattedDate);
-      }
-    }
-  }, [tournamentData]);
+  return [storedValue, setStoredValue];
+}
 
-  const handleSetDeadline = () => {
-    if (deadlineInput) {
-      setTournamentData(prev => prev ? { ...prev, countdownDeadline: new Date(deadlineInput).toISOString() } : null);
-    }
+const App: React.FC = () => {
+  const initialAppState = { 
+    groups: [], 
+    fixtures: {}, 
+    knockout: [], 
+    countdownTarget: null, 
+    isInitialized: false, 
+    qualifiedPlayers: {} 
   };
-  
-  const recalculateGroupStats = useCallback((group: Group): Group => {
-    const newTeams: TeamStats[] = group.teams.map(team => ({
-        ...team, pj: 0, v: 0, e: 0, d: 0, gf: 0, gc: 0, pts: 0
-    }));
 
-    for (const match of group.matches) {
-        if (!match.played || match.score1 === null || match.score2 === null) continue;
-
-        const team1 = newTeams.find(t => t.name === match.player1);
-        const team2 = newTeams.find(t => t.name === match.player2);
-
-        if (team1 && team2) {
-            team1.pj += 1;
-            team2.pj += 1;
-            team1.gf += match.score1;
-            team2.gf += match.score2;
-            team1.gc += match.score2;
-            team2.gc += match.score1;
-
-            if (match.score1 > match.score2) {
-                team1.v += 1;
-                team1.pts += 3;
-                team2.d += 1;
-            } else if (match.score2 > match.score1) {
-                team2.v += 1;
-                team2.pts += 3;
-                team1.d += 1;
-            } else {
-                team1.e += 1;
-                team2.e += 1;
-                team1.pts += 1;
-                team2.pts += 1;
-            }
-        }
+  const shuffleArray = (array: string[]) => {
+    const newArray = [...array];
+    for (let i = newArray.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
     }
-    return { ...group, teams: newTeams };
-  }, []);
+    return newArray;
+  };
 
+  const [activeView, setActiveView] = useState<'groups' | 'fixtures' | 'playoffs'>('groups');
+  const [state, setState] = useLocalStorage(LOCAL_STORAGE_KEY, initialAppState);
+  const [showChampion, setShowChampion] = useState(false);
+  const allPlayers = useMemo(() => state.groups.flatMap((g: any) => g.players), [state.groups]);
+  
+  const finalMatch = useMemo(() => state.knockout.find((m: any) => m.round === 'Final'), [state.knockout]);
+  const champion = useMemo(() => {
+    if (finalMatch && finalMatch.winnerId) {
+      return allPlayers.find((p: any) => p.id === finalMatch.winnerId);
+    }
+    return null;
+  }, [finalMatch, allPlayers]);
+  
+  useEffect(() => {
+    if (champion && !showChampion) {
+      setShowChampion(true);
+    }
+  }, [champion, showChampion]);
 
-  const handleUpdateScore = useCallback((groupName: string, matchId: string, score1: number, score2: number) => {
-    setTournamentData(prev => {
-        if (!prev) return null;
-        
-        let targetGroup = prev.groups.find(g => g.name === groupName);
-        if (!targetGroup) return prev;
-        
-        const updatedMatches = targetGroup.matches.map(m =>
-            m.id === matchId ? { ...m, score1, score2, played: true } : m
-        );
-        
-        targetGroup = { ...targetGroup, matches: updatedMatches };
-        const recalculatedGroup = recalculateGroupStats(targetGroup);
-
-        const newGroups = prev.groups.map(g => g.name === groupName ? recalculatedGroup : g);
-        return { ...prev, groups: newGroups };
+  const initializeState = useCallback(() => {
+    // Grupos específicos del torneo que ya empezó
+    const predefinedGroups = {
+      'Grupo A': ["Franklin Serrano", "Ignacio Mnztr", "Leo Nuñez", "Patricio Garcia", "Richard Fuentes", "Sebastian Muñoz"],
+      'Grupo B': ["Felipe Flores", "Mauricio Ibarra", "Nando Gomez", "Nelson Aquino", "Nico Machada", "Sebastian Donatti"],
+      'Grupo C': ["Bastian Carabantes", "Claudio Arias", "Daycel", "Dylan Mendoza", "Emanuel Sandoval", "Nico Chala"],
+      'Grupo D': ["Alex Alvezz", "Cristian Hidalgo", "Javier Cancino", "Jonathan Cohen", "Lucas Sanchez", "Marcos Arriagada", "Matias Palacios"]
+    };
+    
+    const groups = [
+      { name: 'Grupo A', players: [] }, 
+      { name: 'Grupo B', players: [] }, 
+      { name: 'Grupo C', players: [] }, 
+      { name: 'Grupo D', players: [] }
+    ];
+    
+    // Asignar jugadores a sus grupos específicos
+    let playerIdCounter = 1;
+    groups.forEach(group => {
+      const groupPlayers = predefinedGroups[group.name as keyof typeof predefinedGroups];
+      groupPlayers.forEach(playerName => {
+        const playerStats = { 
+          id: playerIdCounter++, 
+          name: playerName,
+          played: 0, 
+          wins: 0, 
+          draws: 0, 
+          losses: 0, 
+          goalsFor: 0, 
+          goalsAgainst: 0, 
+          goalDifference: 0, 
+          points: 0 
+        };
+        group.players.push(playerStats);
+      });
     });
-  }, [recalculateGroupStats]);
 
-  const handleGenerateFixtures = () => {
-    setTournamentData(prev => {
-      if (!prev) return null;
-      const newGroups = prev.groups.map(group => {
-        if (group.matches.length > 0) return group; // Already generated
+    const fixtures: any = {};
+    
+    // Definir las primeras 3 rondas específicas para cada grupo
+    const predefinedRounds = {
+      'Grupo A': {
+        'Ronda 1': [
+          { player1: "Sebastian Muñoz", player2: "Ignacio Mnztr" },
+          { player1: "Richard Fuentes", player2: "Franklin Serrano" },
+          { player1: "Patricio Garcia", player2: "Leo Nuñez" }
+        ],
+        'Ronda 2': [
+          { player1: "Sebastian Muñoz", player2: "Franklin Serrano" },
+          { player1: "Ignacio Mnztr", player2: "Leo Nuñez" },
+          { player1: "Richard Fuentes", player2: "Patricio Garcia" }
+        ],
+        'Ronda 3': [
+          { player1: "Sebastian Muñoz", player2: "Leo Nuñez" },
+          { player1: "Franklin Serrano", player2: "Patricio Garcia" },
+          { player1: "Ignacio Mnztr", player2: "Richard Fuentes" }
+        ]
+      },
+      'Grupo B': {
+        'Ronda 1': [
+          { player1: "Nelson Aquino", player2: "Mauricio Ibarra" },
+          { player1: "Nico Machada", player2: "Felipe Flores" },
+          { player1: "Nando Gomez", player2: "Sebastian Donatti" }
+        ],
+        'Ronda 2': [
+          { player1: "Nelson Aquino", player2: "Felipe Flores" },
+          { player1: "Mauricio Ibarra", player2: "Sebastian Donatti" },
+          { player1: "Nico Machada", player2: "Nando Gomez" }
+        ],
+        'Ronda 3': [
+          { player1: "Nelson Aquino", player2: "Sebastian Donatti" },
+          { player1: "Felipe Flores", player2: "Nando Gomez" },
+          { player1: "Mauricio Ibarra", player2: "Nico Machada" }
+        ]
+      },
+      'Grupo C': {
+        'Ronda 1': [
+          { player1: "Emanuel Sandoval", player2: "Claudio Arias" },
+          { player1: "Nico Chala", player2: "Dylan Mendoza" },
+          { player1: "Bastian Carabantes", player2: "Daycel" }
+        ],
+        'Ronda 2': [
+          { player1: "Emanuel Sandoval", player2: "Dylan Mendoza" },
+          { player1: "Claudio Arias", player2: "Daycel" },
+          { player1: "Nico Chala", player2: "Bastian Carabantes" }
+        ],
+        'Ronda 3': [
+          { player1: "Emanuel Sandoval", player2: "Daycel" },
+          { player1: "Dylan Mendoza", player2: "Bastian Carabantes" },
+          { player1: "Claudio Arias", player2: "Nico Chala" }
+        ]
+      },
+      'Grupo D': {
+        'Ronda 1': [
+          { player1: "Cristian Hidalgo", player2: "Matias Palacios" },
+          { player1: "Javier Cancino", player2: "Jonathan Cohen" },
+          { player1: "Alex Alvezz", player2: "Lucas Sanchez" },
+          { player1: "Marcos Arriagada", player2: null }
+        ],
+        'Ronda 2': [
+          { player1: "Marcos Arriagada", player2: "Matias Palacios" },
+          { player1: "Cristian Hidalgo", player2: "Lucas Sanchez" },
+          { player1: "Javier Cancino", player2: "Alex Alvezz" },
+          { player1: "Jonathan Cohen", player2: null }
+        ],
+        'Ronda 3': [
+          { player1: "Marcos Arriagada", player2: "Jonathan Cohen" },
+          { player1: "Matias Palacios", player2: "Lucas Sanchez" },
+          { player1: "Cristian Hidalgo", player2: "Javier Cancino" },
+          { player1: "Alex Alvezz", player2: null }
+        ]
+      }
+    };
 
-        const newMatches: Match[] = [];
-        const teams = group.teams;
-        for (let i = 0; i < teams.length; i++) {
-          for (let j = i + 1; j < teams.length; j++) {
-            newMatches.push({
-              id: `${group.name}-${teams[i].name}-${teams[j].name}`,
-              player1: teams[i].name,
-              player2: teams[j].name,
+    groups.forEach(group => {
+      const groupFixtures: any[] = [];
+      const players = group.players;
+      const numPlayers = players.length;
+      const totalRounds = numPlayers % 2 === 0 ? numPlayers - 1 : numPlayers;
+      
+      // Función helper para encontrar el ID del jugador por nombre
+      const findPlayerId = (playerName: string) => {
+        const player = players.find((p: any) => p.name === playerName);
+        return player ? player.id : null;
+      };
+
+      // Agregar las primeras 3 rondas específicas
+      const predefinedGroupRounds = predefinedRounds[group.name as keyof typeof predefinedRounds];
+      if (predefinedGroupRounds) {
+        Object.entries(predefinedGroupRounds).forEach(([roundName, matches], index) => {
+          const roundMatches: any[] = [];
+          matches.forEach((match, matchIndex) => {
+            if (match.player2 !== null) {
+              const player1Id = findPlayerId(match.player1);
+              const player2Id = findPlayerId(match.player2);
+              if (player1Id && player2Id) {
+                roundMatches.push({
+                  id: `${group.name}-R${index + 1}-M${matchIndex + 1}`,
+                  player1Id: player1Id,
+                  player2Id: player2Id,
               score1: null,
-              score2: null,
-              played: false,
+                  score2: null
             });
           }
         }
-        return { ...group, matches: newMatches };
-      });
-      return { ...prev, groups: newGroups };
-    });
-  };
+          });
+          groupFixtures.push({ name: roundName, matches: roundMatches });
+        });
+      }
 
-  const handleGeneratePlayoffs = () => {
-      if (!tournamentData) return;
-      const sortedGroups = tournamentData.groups.map(group => {
-          return [...group.teams].sort((a, b) => {
-              if (a.pts !== b.pts) return b.pts - a.pts;
-              const diffA = a.gf - a.gc;
-              const diffB = b.gf - b.gc;
-              if (diffA !== diffB) return diffB - diffA;
-              return b.gf - a.gf;
+      // Generar las rondas restantes de forma aleatoria pero coherente
+      const remainingRounds = totalRounds - 3;
+      if (remainingRounds > 0) {
+        // Crear lista de enfrentamientos ya jugados
+        const playedMatches = new Set();
+        groupFixtures.forEach((round: any) => {
+          round.matches.forEach((match: any) => {
+            const pair = [match.player1Id, match.player2Id].sort();
+            playedMatches.add(`${pair[0]}-${pair[1]}`);
           });
       });
 
-      const qualified = sortedGroups.map(group => group.slice(0, 4).map(team => team.name));
-      
-      const newRoundOf16 = [...tournamentData.playoffs.roundOf16];
-      
-      const pairings = [
-        // A vs B
-        { p1: qualified[0][0], p2: qualified[1][3] }, // 1A vs 4B
-        { p1: qualified[1][1], p2: qualified[0][2] }, // 2B vs 3A
-        { p1: qualified[1][0], p2: qualified[0][3] }, // 1B vs 4A
-        { p1: qualified[0][1], p2: qualified[1][2] }, // 2A vs 3B
-        // C vs D (CORREGIDO)
-        { p1: qualified[2][0], p2: qualified[3][3] }, // 1C vs 4D
-        { p1: qualified[3][1], p2: qualified[2][2] }, // 2D vs 3C
-        { p1: qualified[3][0], p2: qualified[2][3] }, // 1D vs 4C
-        { p1: qualified[2][1], p2: qualified[3][2] }, // 2C vs 3D
-      ];
+        // Generar rondas restantes
+        const playerIds = players.map((p: any) => p.id);
+        for (let r = 3; r < totalRounds; r++) {
+          const roundMatches: any[] = [];
+          const availablePlayers = [...playerIds];
+          const usedPlayers = new Set();
 
-      newRoundOf16.forEach((match, index) => {
-          if (pairings[index]) {
-              match.participants[0].name = pairings[index].p1;
-              match.participants[1].name = pairings[index].p2;
+          while (availablePlayers.length > 1) {
+            const player1 = availablePlayers.shift();
+            if (!player1 || usedPlayers.has(player1)) continue;
+
+            // Buscar un oponente que no haya jugado contra player1
+            let opponent = null;
+            for (let i = 0; i < availablePlayers.length; i++) {
+              const player2 = availablePlayers[i];
+              const pair = [player1, player2].sort();
+              const pairKey = `${pair[0]}-${pair[1]}`;
+              
+              if (!playedMatches.has(pairKey) && !usedPlayers.has(player2)) {
+                opponent = player2;
+                break;
+              }
+            }
+
+            if (opponent) {
+              roundMatches.push({
+                id: `${group.name}-R${r + 1}-M${roundMatches.length + 1}`,
+                player1Id: player1,
+                player2Id: opponent,
+                score1: null,
+                score2: null
+              });
+              
+              const pair = [player1, opponent].sort();
+              playedMatches.add(`${pair[0]}-${pair[1]}`);
+              usedPlayers.add(opponent);
+              
+              // Remover el oponente de availablePlayers
+              const opponentIndex = availablePlayers.indexOf(opponent);
+              if (opponentIndex > -1) {
+                availablePlayers.splice(opponentIndex, 1);
+              }
+            }
           }
-      });
 
-      setTournamentData(prev => prev ? { ...prev, playoffs: { ...prev.playoffs, roundOf16: newRoundOf16 } } : null);
-  };
-  
-    const updateNextRound = (
-        currentRoundMatches: PlayoffMatch[],
-        nextRoundMatches: PlayoffMatch[],
-        updatedMatch: PlayoffMatch
-    ) => {
-        const nextMatch = nextRoundMatches.find(m => m.id === updatedMatch.nextMatchId);
-        if (nextMatch) {
-            const opponentMatch = currentRoundMatches.find(
-                m => m.nextMatchId === updatedMatch.nextMatchId && m.id !== updatedMatch.id
-            );
-            if (nextMatch.participants[0].name === updatedMatch.participants[0].name || nextMatch.participants[0].name === updatedMatch.participants[1].name) {
-                nextMatch.participants[0].name = updatedMatch.winner;
-            } else {
-                nextMatch.participants[1].name = updatedMatch.winner;
-            }
-
-            if (opponentMatch?.winner) {
-                if (nextMatch.participants[0].name === opponentMatch.winner || nextMatch.participants[1].name === opponentMatch.winner) {
-                    // Opponent already there
-                } else if(nextMatch.participants[0].name === null) {
-                    nextMatch.participants[0].name = opponentMatch.winner;
-                } else {
-                    nextMatch.participants[1].name = opponentMatch.winner;
-                }
-            }
+          groupFixtures.push({ name: `Ronda ${r + 1}`, matches: roundMatches });
         }
-    };
+      }
 
+      fixtures[group.name] = groupFixtures;
+    });
+    
+    setState((prev: any) => ({ ...initialAppState, groups, fixtures, isInitialized: true, countdownTarget: prev.countdownTarget }));
+  }, [setState]);
 
-    const handleUpdatePlayoffScore = (round: keyof TournamentData['playoffs'], matchId: number, score1: number, score2: number) => {
-        setTournamentData(prev => {
-            if (!prev) return null;
-            const newPlayoffs = { ...prev.playoffs };
-            const roundMatches = [...newPlayoffs[round] as PlayoffMatch[]];
-            const matchIndex = roundMatches.findIndex(m => m.id === matchId);
-            if (matchIndex === -1) return prev;
-            
-            const updatedMatch = { ...roundMatches[matchIndex] };
-            updatedMatch.participants[0].score = score1;
-            updatedMatch.participants[1].score = score2;
-            updatedMatch.winner = score1 > score2 ? updatedMatch.participants[0].name : (score2 > score1 ? updatedMatch.participants[1].name : null);
-            
-            roundMatches[matchIndex] = updatedMatch;
-            (newPlayoffs[round] as PlayoffMatch[]) = roundMatches;
+  const updateMatchScore = useCallback((matchId: string, score1: number, score2: number, groupName: string) => {
+    setState((prev: any) => {
+      const newGroups = JSON.parse(JSON.stringify(prev.groups));
+      const newFixtures = JSON.parse(JSON.stringify(prev.fixtures));
+      const group = newGroups.find((g: any) => g.name === groupName);
+      if (!group) return prev;
+      
+      let matchToUpdate: any;
+      for (const round of newFixtures[groupName]) {
+        matchToUpdate = round.matches.find((m: any) => m.id === matchId);
+        if (matchToUpdate) break;
+      }
+      if (!matchToUpdate) return prev;
+      
+      const oldScore1 = matchToUpdate.score1;
+      const oldScore2 = matchToUpdate.score2;
+      const player1 = group.players.find((p: any) => p.id === matchToUpdate.player1Id);
+      const player2 = group.players.find((p: any) => p.id === matchToUpdate.player2Id);
+      if (!player1 || !player2) return prev;
+      
+      // Revert previous scores if they existed
+      if (oldScore1 !== null && oldScore2 !== null) {
+        player1.played--; player2.played--;
+        player1.goalsFor -= oldScore1; player1.goalsAgainst -= oldScore2;
+        player2.goalsFor -= oldScore2; player2.goalsAgainst -= oldScore1;
+        if (oldScore1 > oldScore2) { 
+          player1.wins--; player2.losses--; player1.points -= 3; 
+        } else if (oldScore1 < oldScore2) { 
+          player2.wins--; player1.losses--; player2.points -= 3; 
+        } else { 
+          player1.draws--; player2.draws--; player1.points -= 1; player2.points -= 1; 
+        }
+      }
+      
+      // Apply new scores
+      matchToUpdate.score1 = score1; 
+      matchToUpdate.score2 = score2;
+      player1.played++; 
+      player2.played++;
+      player1.goalsFor += score1; 
+      player1.goalsAgainst += score2;
+      player2.goalsFor += score2; 
+      player2.goalsAgainst += score1;
+      
+      // CORREGIDO: Sistema de puntuación correcto
+      if (score1 > score2) { 
+        player1.wins++; player2.losses++; player1.points += 3; 
+      } else if (score1 < score2) { 
+        player2.wins++; player1.losses++; player2.points += 3; 
+            } else {
+        player1.draws++; player2.draws++; player1.points += 1; player2.points += 1; 
+      }
+      
+      player1.goalDifference = player1.goalsFor - player1.goalsAgainst;
+      player2.goalDifference = player2.goalsFor - player2.goalsAgainst;
+      return { ...prev, groups: newGroups, fixtures: newFixtures };
+    });
+  }, [setState]);
 
-            if (updatedMatch.winner) {
-                if (round === 'roundOf16') {
-                    updateNextRound(roundMatches, newPlayoffs.quarterFinals, updatedMatch);
-                } else if (round === 'quarterFinals') {
-                    updateNextRound(roundMatches, newPlayoffs.semiFinals, updatedMatch);
-                } else if (round === 'semiFinals') {
-                    updateNextRound(roundMatches, newPlayoffs.final, updatedMatch);
-                } else if (round === 'final') {
-                    newPlayoffs.champion = updatedMatch.winner;
-                }
-            }
-            
-            return { ...prev, playoffs: newPlayoffs };
-        });
-    };
+  const handleSetCountdown = useCallback((date: string) => setState((prev: any) => ({ ...prev, countdownTarget: date })), [setState]);
+  
+  const handleQualifyPlayers = useCallback((groupName: string, playerIds: number[]) => { 
+    setState((prev: any) => ({ ...prev, qualifiedPlayers: { ...prev.qualifiedPlayers, [groupName]: playerIds } })); 
+  }, [setState]);
 
-  if (!tournamentData) {
+  const generateKnockout = useCallback(() => {
+    const allQualifiedIds = Object.values(state.qualifiedPlayers).flat();
+    if (allQualifiedIds.length !== 16) { 
+      alert("Se necesitan 16 jugadores clasificados (4 de cada grupo) para generar los play-offs."); 
+      return; 
+    }
+    const { 'Grupo A': a, 'Grupo B': b, 'Grupo C': c, 'Grupo D': d } = state.qualifiedPlayers;
+    
+    const roundOf16Pairs = [
+      { p1: a[0], p2: b[3] }, { p1: b[1], p2: a[2] }, { p1: b[0], p2: a[3] }, { p1: a[1], p2: b[2] },
+      { p1: c[0], p2: d[3] }, { p1: d[1], p2: c[2] }, { p1: d[0], p2: c[3] }, { p1: c[1], p2: d[2] }
+    ];
+    
+    const matches: any[] = []; 
+    let id = 1;
+    for (let i = 0; i < 8; i++) { 
+      matches.push({ 
+        id: id++, 
+        round: 'Round of 16', 
+        player1Id: roundOf16Pairs[i].p1, 
+        player2Id: roundOf16Pairs[i].p2, 
+        winnerId: null, 
+        score1: null, 
+        score2: null, 
+        nextMatchId: 9 + Math.floor(i / 2), 
+        position: i % 2 === 0 ? 'top' : 'bottom' 
+      }); 
+    }
+    for (let i = 0; i < 4; i++) { 
+      matches.push({ 
+        id: id++, 
+        round: 'Quarter Finals', 
+        player1Id: null, 
+        player2Id: null, 
+        winnerId: null, 
+        score1: null, 
+        score2: null, 
+        nextMatchId: 13 + Math.floor(i / 2), 
+        position: i % 2 === 0 ? 'top' : 'bottom' 
+      }); 
+    }
+    for (let i = 0; i < 2; i++) { 
+      matches.push({ 
+        id: id++, 
+        round: 'Semi Finals', 
+        player1Id: null, 
+        player2Id: null, 
+        winnerId: null, 
+        score1: null, 
+        score2: null, 
+        nextMatchId: 15, 
+        position: i % 2 === 0 ? 'top' : 'bottom' 
+      }); 
+    }
+    matches.push({ 
+      id: id++, 
+      round: 'Final', 
+      player1Id: null, 
+      player2Id: null, 
+      winnerId: null, 
+      score1: null, 
+      score2: null, 
+      nextMatchId: null, 
+      position: 'top' 
+    });
+    setState((prev: any) => ({ ...prev, knockout: matches })); 
+    setActiveView('playoffs');
+  }, [state.qualifiedPlayers, setState]);
+
+  const updateKnockoutWinner = useCallback((matchId: number, winnerId: number, score1: number, score2: number) => {
+    setState((prev: any) => {
+      const newKnockout = JSON.parse(JSON.stringify(prev.knockout));
+      const match = newKnockout.find((m: any) => m.id === matchId);
+      if (!match || match.winnerId) return prev;
+      match.winnerId = winnerId; 
+      match.score1 = score1; 
+      match.score2 = score2;
+      if (match.nextMatchId) {
+        const nextMatch = newKnockout.find((m: any) => m.id === match.nextMatchId);
+        if (nextMatch) { 
+          if (match.position === 'top') nextMatch.player1Id = winnerId; 
+          else nextMatch.player2Id = winnerId; 
+        }
+      }
+      return { ...prev, knockout: newKnockout };
+    });
+  }, [setState]);
+
+  const resetTournament = () => {
+    if (window.confirm('¿Estás seguro de volver al inicio? Todo el progreso del torneo actual será eliminado.')) {
+      window.localStorage.removeItem(LOCAL_STORAGE_KEY);
+      window.location.reload();
+    }
+  };
+
+  if (!state.isInitialized) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-900 text-white">
-        Cargando torneo...
+      <div className="min-h-screen flex flex-col justify-center items-center p-4 text-center score-match-background">
+        <TrophyIcon className="w-24 h-24 sm:w-32 sm:h-32 text-brand-gold drop-shadow-[0_5px_15px_rgba(252,211,77,0.3)]" />
+        <h1 className="font-oswald text-3xl sm:text-4xl md:text-5xl text-brand-gold mt-4 text-shadow-lg uppercase tracking-wider">
+          {APP_TITLE}
+        </h1>
+        <div className="my-8 max-w-6xl w-full card-style p-6">
+          <h2 className="font-oswald text-2xl text-brand-gold mb-6 text-center">Grupos del Torneo</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              { name: 'Grupo A', players: ["Franklin Serrano", "Ignacio Mnztr", "Leo Nuñez", "Patricio Garcia", "Richard Fuentes", "Sebastian Muñoz"] },
+              { name: 'Grupo B', players: ["Felipe Flores", "Mauricio Ibarra", "Nando Gomez", "Nelson Aquino", "Nico Machada", "Sebastian Donatti"] },
+              { name: 'Grupo C', players: ["Bastian Carabantes", "Claudio Arias", "Daycel", "Dylan Mendoza", "Emanuel Sandoval", "Nico Chala"] },
+              { name: 'Grupo D', players: ["Alex Alvezz", "Cristian Hidalgo", "Javier Cancino", "Jonathan Cohen", "Lucas Sanchez", "Marcos Arriagada", "Matias Palacios"] }
+            ].map(group => (
+              <div key={group.name} className="bg-black/20 p-4 rounded-lg border border-brand-gold/30">
+                <h3 className="font-oswald text-lg text-brand-gold mb-3 text-center">{group.name}</h3>
+                <div className="space-y-1">
+                  {group.players.map(player => (
+                    <p key={player} className="text-brand-gold-light text-sm truncate">• {player}</p>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <button onClick={initializeState} className="btn-primary">
+          Iniciar Torneo
+        </button>
       </div>
     );
   }
 
-  const renderView = () => {
-    switch (activeView) {
-      case AppView.GROUPS:
-        return (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 xl:gap-8">
-            {tournamentData.groups.map(group => (
-              <GroupTable key={group.name} group={group} />
-            ))}
-          </div>
-        );
-      case AppView.PLAYOFFS:
-        return <PlayoffBracket 
-                tournamentData={tournamentData} 
-                onUpdatePlayoffScore={handleUpdatePlayoffScore}
-                onGeneratePlayoffs={handleGeneratePlayoffs}
-                />;
-      case AppView.FIXTURES:
-        return <Fixtures 
-                  tournamentData={tournamentData} 
-                  onUpdateScore={handleUpdateScore} 
-                  onGenerateFixtures={handleGenerateFixtures}
-                />;
-      default:
-        return null;
-    }
-  };
-
-  const NavButton: React.FC<{view: AppView; label: string}> = ({view, label}) => (
-    <button
-      onClick={() => setActiveView(view)}
-      className={`px-4 py-2 text-sm sm:text-base font-semibold rounded-md transition-all duration-300 ${activeView === view ? 'bg-yellow-400 text-gray-900 shadow-lg' : 'bg-gray-700/50 text-white hover:bg-gray-600/50'}`}
-    >
-      {label}
-    </button>
-  );
-
   return (
-    <div className="min-h-screen bg-gray-900 text-white bg-fixed" style={{backgroundImage: "url('https://www.transparenttextures.com/patterns/carbon-fibre.png')"}}>
-      <header className="py-6 text-center bg-black/30 backdrop-blur-sm sticky top-0 z-10 border-b border-yellow-400/20 shadow-lg">
-        <div className="container mx-auto px-4 flex flex-col sm:flex-row justify-center items-center gap-4">
-          <TrophyIcon className="w-12 h-12 text-yellow-400" />
-          <div>
-            <h1 className="text-2xl sm:text-4xl font-black text-white tracking-wider">
-              Liga Interna <span className="text-yellow-400">Total 90-Tridente</span>
+    <div className="min-h-screen p-2 sm:p-4 md:p-8 score-match-background">
+      <header className="text-center mb-8">
+        <div className="flex justify-center items-center gap-2 sm:gap-4">
+          <TrophyIcon className="w-12 h-12 sm:w-16 sm:h-16 md:w-20 md:h-20 text-brand-gold" />
+          <h1 className="font-oswald text-xl sm:text-3xl md:text-5xl text-brand-gold text-shadow-md uppercase tracking-wide">
+            {APP_TITLE}
             </h1>
-            <p className="text-sm text-gray-400">Score Match Tournament</p>
-          </div>
         </div>
       </header>
 
-      <main className="container mx-auto p-4 sm:p-6 lg:p-8">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-          <div className="lg:col-span-2 bg-gray-800/50 backdrop-blur-sm rounded-xl shadow-lg border border-gray-700/50 p-4">
-             <div className="flex justify-center items-center space-x-2 sm:space-x-4">
-                <NavButton view={AppView.GROUPS} label="Fase de Grupos" />
-                <NavButton view={AppView.FIXTURES} label="Partidos" />
-                <NavButton view={AppView.PLAYOFFS} label="Playoffs" />
+      <nav className="flex justify-center flex-wrap gap-2 md:gap-4 mb-8 bg-black/30 p-2 rounded-lg max-w-lg sm:max-w-xl mx-auto">
+        <button
+          onClick={() => setActiveView('groups')}
+          className={`btn-secondary flex-grow ${activeView === 'groups' ? 'btn-active' : 'btn-inactive'}`}
+        >
+          Grupos
+        </button>
+        <button
+          onClick={() => setActiveView('fixtures')}
+          className={`btn-secondary flex-grow ${activeView === 'fixtures' ? 'btn-active' : 'btn-inactive'}`}
+        >
+          Partidos
+        </button>
+        <button
+          onClick={() => setActiveView('playoffs')}
+          className={`btn-secondary flex-grow ${activeView === 'playoffs' ? 'btn-active' : 'btn-inactive'}`}
+        >
+          Play-offs
+        </button>
+        <button
+          onClick={resetTournament}
+          className="btn-secondary flex-grow bg-red-800/90 hover:bg-red-700 text-white"
+        >
+          Volver al Inicio
+        </button>
+      </nav>
+
+      <main className="max-w-7xl mx-auto">
+        <div className="mb-8">
+          <CountdownTimer deadline={state.countdownTarget} setTargetDate={handleSetCountdown} />
+        </div>
+        
+        {activeView === 'groups' && Object.values(state.qualifiedPlayers).flat().length !== 16 && (
+          <div className="text-center my-4 p-4 card-style rounded-lg border-2 border-yellow-500/50">
+            <p className="font-semibold text-yellow-300 text-base sm:text-lg font-oswald">
+              Selecciona 4 jugadores de cada grupo y confirma para generar los play-offs.
+            </p>
             </div>
+        )}
+        
+        {activeView === 'groups' && Object.values(state.qualifiedPlayers).flat().length === 16 && (
+          <div className="text-center my-6">
+            <button
+              onClick={generateKnockout}
+              className="px-6 py-3 sm:px-8 text-lg sm:text-xl bg-green-600 text-white font-bold rounded-lg shadow-lg hover:bg-green-700 transition-all transform hover:scale-105 font-oswald uppercase"
+            >
+              Generar Play-offs
+            </button>
           </div>
-          <div className="bg-gray-800/50 backdrop-blur-sm rounded-xl shadow-lg border border-gray-700/50 p-4 space-y-2">
-            <h3 className="text-center font-semibold text-yellow-400">Definir Plazo</h3>
-            <div className="flex gap-2">
-                <input
-                    type="datetime-local"
-                    value={deadlineInput}
-                    onChange={(e) => setDeadlineInput(e.target.value)}
-                    className="w-full bg-gray-900 text-white border border-gray-600 rounded-md px-2 py-1 focus:ring-yellow-500 focus:border-yellow-500"
+        )}
+
+        {activeView === 'groups' && (
+          <div className="space-y-12">
+            {state.groups.map((group: any) => (
+              <div key={group.name}>
+                <GroupTable
+                  group={group}
+                  qualifiedPlayers={state.qualifiedPlayers[group.name] || []}
+                  onSelectPlayer={(playerId: number) => {
+                    setState((prev: any) => {
+                      const currentSelection = prev.qualifiedPlayers[group.name] || [];
+                      const newSelection = currentSelection.includes(playerId)
+                        ? currentSelection.filter((id: number) => id !== playerId)
+                        : [...currentSelection, playerId];
+                      return { ...prev, qualifiedPlayers: { ...prev.qualifiedPlayers, [group.name]: newSelection } };
+                    });
+                  }}
                 />
+                <div className="mt-6 text-center p-4 bg-black/20 card-style">
                 <button
-                    onClick={handleSetDeadline}
-                    className="bg-yellow-500 text-gray-900 font-bold px-3 rounded-md hover:bg-yellow-400 transition-colors"
+                    onClick={() => handleQualifyPlayers(group.name, state.qualifiedPlayers[group.name] || [])}
+                    className="px-6 py-2 bg-brand-gold text-brand-blue font-bold rounded hover:bg-yellow-500 disabled:bg-gray-600 disabled:text-gray-300 disabled:cursor-not-allowed transition-colors font-oswald uppercase"
+                    disabled={(state.qualifiedPlayers[group.name]?.length || 0) !== 4}
                 >
-                    Fijar
+                    Confirmar 4 Clasificados
                 </button>
             </div>
           </div>
+            ))}
         </div>
+        )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 order-2 lg:order-1">
-                {renderView()}
-            </div>
-            <div className="lg:col-span-1 order-1 lg:order-2">
-                <CountdownTimer deadline={tournamentData.countdownDeadline} />
-            </div>
-        </div>
+        {activeView === 'fixtures' && (
+          <Fixtures 
+            groups={state.groups} 
+            fixtures={state.fixtures} 
+            allPlayers={allPlayers} 
+            updateMatchScore={updateMatchScore} 
+          />
+        )}
+
+        {activeView === 'playoffs' && (
+          <PlayoffBracket 
+            matches={state.knockout} 
+            players={allPlayers} 
+            onUpdateWinner={updateKnockoutWinner} 
+          />
+        )}
       </main>
-      
-      <footer className="text-center py-6 mt-8 border-t border-yellow-400/20 text-gray-500 text-sm">
-        <p>&copy; {new Date().getFullYear()} Liga Total 90-Tridente. All rights reserved.</p>
-      </footer>
     </div>
   );
 };

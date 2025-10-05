@@ -1,88 +1,188 @@
-
 import React, { useState } from 'react';
-import { Group, Match, TournamentData } from '../types';
 
-interface FixturesProps {
-  tournamentData: TournamentData;
-  onUpdateScore: (groupName: string, matchId: string, score1: number, score2: number) => void;
-  onGenerateFixtures: () => void;
+interface Match {
+  id: string;
+  player1Id: number;
+  player2Id: number;
+  score1: number | null;
+  score2: number | null;
 }
 
-const FixtureMatch: React.FC<{
-    groupName: string;
-    match: Match;
-    onUpdateScore: (groupName: string, matchId: string, score1: number, score2: number) => void;
-}> = ({ groupName, match, onUpdateScore }) => {
-    const [score1, setScore1] = useState<string>(match.score1?.toString() ?? '');
-    const [score2, setScore2] = useState<string>(match.score2?.toString() ?? '');
-    const [isEditing, setIsEditing] = useState(false);
+interface Round {
+  name: string;
+  matches: Match[];
+}
 
-    const handleSave = () => {
-        const s1 = parseInt(score1, 10);
-        const s2 = parseInt(score2, 10);
-        if (!isNaN(s1) && !isNaN(s2)) {
-            onUpdateScore(groupName, match.id, s1, s2);
-            setIsEditing(false);
-        }
-    };
+interface Group {
+  name: string;
+  players: Array<{
+    id: number;
+    name: string;
+  }>;
+}
 
-    return (
-        <div className="flex items-center justify-between p-4 bg-gray-800/50 rounded-lg hover:bg-gray-700/50 transition-colors">
-            <span className={`w-1/3 text-right font-semibold ${match.played && (match.score1 ?? 0) > (match.score2 ?? 0) ? 'text-yellow-400' : 'text-white'}`}>{match.player1}</span>
-            {isEditing ? (
-                <div className="flex items-center gap-2 mx-4">
-                    <input type="number" value={score1} onChange={e => setScore1(e.target.value)} className="w-12 text-center bg-gray-900 rounded border border-gray-600 focus:ring-yellow-500 focus:border-yellow-500" />
-                    <span>-</span>
-                    <input type="number" value={score2} onChange={e => setScore2(e.target.value)} className="w-12 text-center bg-gray-900 rounded border border-gray-600 focus:ring-yellow-500 focus:border-yellow-500" />
-                </div>
-            ) : (
-                <div className="mx-4 text-lg font-bold text-gray-400">
-                    {match.played ? `${match.score1} - ${match.score2}` : 'vs'}
-                </div>
-            )}
-            <span className={`w-1/3 text-left font-semibold ${match.played && (match.score2 ?? 0) > (match.score1 ?? 0) ? 'text-yellow-400' : 'text-white'}`}>{match.player2}</span>
-            
-            <div className="w-20 text-right">
-                {isEditing ? (
-                    <button onClick={handleSave} className="text-sm bg-green-600 text-white px-2 py-1 rounded hover:bg-green-500">Guardar</button>
-                ) : (
-                    <button onClick={() => setIsEditing(true)} className="text-sm bg-blue-600 text-white px-2 py-1 rounded hover:bg-blue-500">Editar</button>
-                )}
-            </div>
-        </div>
-    );
-};
+interface FixturesProps {
+  groups: Group[];
+  fixtures: { [key: string]: Round[] };
+  allPlayers: Array<{ id: number; name: string }>;
+  updateMatchScore: (matchId: string, score1: number, score2: number, groupName: string) => void;
+}
 
-const Fixtures: React.FC<FixturesProps> = ({ tournamentData, onUpdateScore, onGenerateFixtures }) => {
-  const hasFixtures = tournamentData.groups.some(g => g.matches.length > 0);
+const ScoreModal: React.FC<{
+  match: Match;
+  players: Array<{ id: number; name: string }>;
+  onClose: () => void;
+  onSave: (matchId: string, score1: number, score2: number) => void;
+}> = ({ match, players, onClose, onSave }) => {
+  const [score1, setScore1] = useState(match.score1?.toString() ?? '');
+  const [score2, setScore2] = useState(match.score2?.toString() ?? '');
   
-  return (
-    <div className="space-y-8">
-      {!hasFixtures && (
-        <div className="text-center p-8 bg-gray-800/50 rounded-lg">
-          <h3 className="text-2xl font-bold text-white mb-4">Fase de Grupos no generada</h3>
-          <p className="text-gray-400 mb-6">Presiona el botón para crear los enfrentamientos de todos los grupos.</p>
-          <button 
-            onClick={onGenerateFixtures}
-            className="bg-yellow-500 text-gray-900 font-bold py-3 px-6 rounded-lg hover:bg-yellow-400 focus:outline-none focus:ring-2 focus:ring-yellow-400 focus:ring-opacity-75 transition-all duration-200 text-lg shadow-lg animate-pulse"
-          >
-            Generar Fixtures
-          </button>
-        </div>
-      )}
+  const player1 = players.find(p => p.id === match.player1Id);
+  const player2 = players.find(p => p.id === match.player2Id);
+  
+  const handleSave = () => {
+    const s1 = parseInt(score1, 10);
+    const s2 = parseInt(score2, 10);
+    if (!isNaN(s1) && !isNaN(s2)) {
+      onSave(match.id, s1, s2);
+      onClose();
+    }
+  };
 
-      {hasFixtures && tournamentData.groups.map(group => (
-        <div key={group.name} className="bg-gray-800/50 backdrop-blur-sm rounded-xl shadow-lg border border-gray-700/50 p-2 sm:p-4">
-          <h3 className="text-xl sm:text-2xl font-bold text-yellow-400 p-3 bg-gray-900/50 rounded-t-lg text-center">
-            Partidos - {group.name}
-          </h3>
-          <div className="space-y-2 p-2 sm:p-4">
-            {group.matches.map(match => (
-              <FixtureMatch key={match.id} groupName={group.name} match={match} onUpdateScore={onUpdateScore} />
-            ))}
+  if (!player1 || !player2) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-80 flex justify-center items-center z-50 backdrop-blur-sm p-4">
+      <div className="card-style w-full max-w-lg">
+        <div className="card-header">Ingresar Resultado</div>
+        <div className="p-6 sm:p-8">
+          <div className="flex justify-around items-center text-center mb-6">
+            <div className="flex-1 px-1">
+              <p className="font-oswald font-bold text-lg sm:text-xl text-brand-gold-light truncate">
+                {player1.name}
+              </p>
+              <input
+                type="number"
+                value={score1}
+                onChange={(e) => setScore1(e.target.value)}
+                className="mt-2 w-20 sm:w-24 font-teko text-center bg-brand-blue text-brand-gold-light text-4xl sm:text-5xl p-2 rounded border-2 border-brand-gold/50 focus:outline-none focus:ring-2 focus:ring-brand-gold"
+                min="0"
+              />
+            </div>
+            <div className="font-teko text-4xl sm:text-6xl font-bold text-brand-gold-light mx-2 sm:mx-4">
+              -
+            </div>
+            <div className="flex-1 px-1">
+              <p className="font-oswald font-bold text-lg sm:text-xl text-brand-gold-light truncate">
+                {player2.name}
+              </p>
+              <input
+                type="number"
+                value={score2}
+                onChange={(e) => setScore2(e.target.value)}
+                className="mt-2 w-20 sm:w-24 font-teko text-center bg-brand-blue text-brand-gold-light text-4xl sm:text-5xl p-2 rounded border-2 border-brand-gold/50 focus:outline-none focus:ring-2 focus:ring-brand-gold"
+                min="0"
+              />
+            </div>
+          </div>
+          <div className="flex justify-center space-x-4 mt-8">
+            <button
+              onClick={onClose}
+              className="px-6 py-2 sm:px-8 sm:py-3 bg-gray-700 hover:bg-gray-800 text-white font-oswald uppercase rounded-md transition-colors text-sm sm:text-base"
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={handleSave}
+              className="px-6 py-2 sm:px-8 sm:py-3 bg-brand-gold hover:bg-yellow-500 text-brand-blue font-oswald uppercase font-bold rounded-md transition-colors text-sm sm:text-base"
+            >
+              Guardar
+            </button>
           </div>
         </div>
-      ))}
+      </div>
+    </div>
+  );
+};
+
+const Fixtures: React.FC<FixturesProps> = ({ groups, fixtures, allPlayers, updateMatchScore }) => {
+  const [selectedGroup, setSelectedGroup] = useState(groups[0]?.name || '');
+  const [selectedRound, setSelectedRound] = useState('Ronda 1');
+  const [editingMatch, setEditingMatch] = useState<Match | null>(null);
+
+  const groupFixtures = fixtures[selectedGroup] || [];
+  const rounds = groupFixtures.map(r => r.name);
+  const currentRoundMatches = groupFixtures.find(r => r.name === selectedRound)?.matches || [];
+
+  const handleSaveScore = (matchId: string, score1: number, score2: number) => {
+    updateMatchScore(matchId, score1, score2, selectedGroup);
+  };
+
+  const getPlayerName = (id: number) => allPlayers.find(p => p.id === id)?.name || 'N/A';
+
+  return (
+    <div className="card-style">
+      <h2 className="card-header">Partidos de la Fecha</h2>
+      <div className="p-4 sm:p-6">
+        <div className="flex flex-wrap justify-center gap-4 mb-8">
+          <div className="flex flex-col">
+            <label className="text-brand-gold-light mb-1 text-sm font-oswald">Grupo:</label>
+            <select
+              value={selectedGroup}
+              onChange={e => setSelectedGroup(e.target.value)}
+              className="p-2 rounded bg-brand-blue border border-brand-gold text-brand-gold-light focus:outline-none focus:ring-2 focus:ring-brand-gold"
+            >
+              {groups.map(g => (
+                <option key={g.name} value={g.name}>{g.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col">
+            <label className="text-brand-gold-light mb-1 text-sm font-oswald">Ronda:</label>
+            <select
+              value={selectedRound}
+              onChange={e => setSelectedRound(e.target.value)}
+              className="p-2 rounded bg-brand-blue border border-brand-gold text-brand-gold-light focus:outline-none focus:ring-2 focus:ring-brand-gold"
+            >
+              {rounds.map(r => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="space-y-4 max-w-3xl mx-auto">
+          {currentRoundMatches.map(match => (
+            <div
+              key={match.id}
+              onClick={() => setEditingMatch(match)}
+              className="bg-black/20 p-3 sm:p-4 rounded-lg flex justify-between items-center cursor-pointer transition-all border-2 border-transparent hover:border-brand-gold hover:bg-black/30"
+            >
+              <span className="text-right flex-1 font-oswald text-base sm:text-xl truncate pr-2 sm:pr-4 text-brand-gold-light">
+                {getPlayerName(match.player1Id)}
+              </span>
+              <div className="text-center font-teko text-3xl sm:text-4xl text-brand-gold bg-black/30 px-3 py-1 rounded-md">
+                {match.score1 !== null ? `${match.score1} - ${match.score2}` : 'VS'}
+              </div>
+              <span className="text-left flex-1 font-oswald text-base sm:text-xl truncate pl-2 sm:pl-4 text-brand-gold-light">
+                {getPlayerName(match.player2Id)}
+              </span>
+            </div>
+          ))}
+          {currentRoundMatches.length === 0 && (
+            <p className="text-center text-brand-gold-light">No hay partidos para esta ronda.</p>
+          )}
+        </div>
+      </div>
+
+      {editingMatch && (
+        <ScoreModal
+          match={editingMatch}
+          players={allPlayers}
+          onClose={() => setEditingMatch(null)}
+          onSave={handleSaveScore}
+        />
+      )}
     </div>
   );
 };

@@ -1,13 +1,12 @@
-
 export interface TeamStats {
   id: string;
   name: string;
-  pj: number; // Partidos Jugados
+  pj: number; // Partidos jugados
   v: number;  // Victorias
   e: number;  // Empates
   d: number;  // Derrotas
-  gf: number; // Goles a Favor
-  gc: number; // Goles en Contra
+  gf: number; // Goles a favor
+  gc: number; // Goles en contra
   pts: number; // Puntos
 }
 
@@ -27,11 +26,14 @@ export interface Group {
 }
 
 export interface PlayoffMatch {
-    id: number;
-    nextMatchId: number | null;
-    participants: { name: string | null; score: number | null }[];
-    round: 'roundOf16' | 'quarterFinals' | 'semiFinals' | 'final';
-    winner: string | null;
+  id: number;
+  nextMatchId: number | null;
+  participants: Array<{
+    name: string | null;
+    score: number | null;
+  }>;
+  round: 'roundOf16' | 'quarterFinals' | 'semiFinals' | 'final';
+  winner: string | null;
 }
 
 export interface TournamentData {
@@ -47,7 +49,7 @@ export interface TournamentData {
 }
 
 export enum AppView {
-    GROUPS = 'groups',
-    PLAYOFFS = 'playoffs',
-    FIXTURES = 'fixtures',
+  GROUPS = 'groups',
+  FIXTURES = 'fixtures',
+  PLAYOFFS = 'playoffs'
 }
